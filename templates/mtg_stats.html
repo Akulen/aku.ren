@@ -101,9 +101,6 @@
                     if(datawr)
                         rowEl.querySelector('.sub-wr').innerHTML =
                             `${pct(1)(datawr.mean)} <span class="sub-ci">[${pct(1)(datawr.lo)}&ndash;${pct(1)(datawr.hi)}]</span>`;
-                    if(sa === 'Izzet_Tempo') {
-                        console.log(rowEl, estimates);
-                    }
 
                     groupShareSum += share;
                     groupLoSum += data.lo;
