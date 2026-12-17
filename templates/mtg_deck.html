@@ -155,11 +155,27 @@ position: relative;
 {% endblock %}
 
 {% block mtg_content %}
+{% set main_groups = [] %}
 {% set main_groups = deck.main | batch(4) | list %}
 {% set groups_per_column = ((main_groups | length) / 3) | round(0, 'ceil') | int %}
 {% set groups_per_column = [0, groups_per_column] | max %}
-{% set sideboard_groups = (deck.sideboard | batch(3) | list) if deck.sideboard else [] %}
+{% if deck.sideboard %}
+    {% set sideboard_groups = deck.sideboard | batch(3) | list %}
+{% else %}
+    {% set sideboard_groups = [] %}
+{% endif %}
 <!-- TODO function to gen jinja card -->
+{% macro card_img(card) %}
+<img
+    src="https://media.wizards.com/2018/images/daily/vPBiiLN6eG.png"
+    data-small="{{ card.small_img }}"
+    data-hires="{{ card.normal_img }}"
+    alt="{{ card.name }}"
+    data-card-name="{{ card.name }}"
+    loading="eager"
+    decoding="async"
+/>
+{% endmacro %}
 <section class="mtg-deck-section">
     <div class="deck-grid">
         {% for column in main_groups | batch(groups_per_column) %}
@@ -170,15 +186,7 @@ position: relative;
                 {% for card in group %}
                 <a href="{{ card.scryfall }}">
                     <div class="card-note"></div>
-                    <img
-                        src="{{ card.small_img }}"
-                        data-hires="{{ card.normal_img }}"
-                        alt="{{ card.name }}"
-                        data-card-name="{{ card.name }}"
-                        loading="eager"
-                        decoding="async"
-                        onmouseenter="this.src=this.dataset.hires"
-                    />
+                    {{ card_img(card) }}
                 </a>
                 {% endfor %}
             </div>
@@ -195,15 +203,7 @@ position: relative;
                     {% for group_card in group %}
                     <a href="{{ group_card.scryfall }}">
                         <div class="card-note"></div>
-                        <img
-                            src="{{ group_card.small_img }}"
-                            data-hires="{{ group_card.normal_img }}"
-                            alt="{{ group_card.name }}"
-                            data-card-name="{{ group_card.name }}"
-                            loading="eager"
-                            decoding="async"
-                            onmouseenter="this.src=this.dataset.hires"
-                        />
+                        {{ card_img(group_card) }}
                     </a>
                     {% endfor %}
                 </div>
@@ -220,15 +220,7 @@ position: relative;
             {% for card in deck.sideboard %}
             <a href="{{ card.scryfall }}" class="sideboard-card-item">
                 <div class="card-note"></div>
-                <img
-                    src="{{ card.small_img }}"
-                    data-hires="{{ card.normal_img }}"
-                    alt="{{ card.name }}"
-                    data-card-name="{{ card.name }}"
-                    loading="eager"
-                    decoding="async"
-                    onmouseenter="this.src=this.dataset.hires"
-                />
+                {{ card_img(card) }}
             </a>
             {% endfor %}
         </div>
@@ -238,6 +230,35 @@ position: relative;
 
 <script type="module">
     import * as Utils from '{{ url_for('static', filename='MtGStats/utils.js') }}';
+
+    const bySmallUrl = new Map();
+
+    document.querySelectorAll('img[data-small]').forEach((img) => {
+        const url = img.dataset.small;
+        if (!url) return;
+        if (!bySmallUrl.has(url)) bySmallUrl.set(url, []);
+        bySmallUrl.get(url).push(img);
+    });
+
+    bySmallUrl.forEach((imgs, smallUrl) => {
+        const hiresUrl = imgs[0].dataset.hires;
+
+        const loadHires = () => {
+            if (!hiresUrl) return;
+            const hiresLoader = new Image();
+            hiresLoader.onload = () => imgs.forEach((img) => { img.src = hiresUrl; });
+            hiresLoader.src = hiresUrl;
+        };
+
+        const smallLoader = new Image();
+        smallLoader.onload = () => {
+            imgs.forEach((img) => { img.src = smallUrl; });
+            loadHires();
+        };
+        smallLoader.onerror = loadHires;
+        smallLoader.src = smallUrl;
+    });
+
     document.addEventListener('DOMContentLoaded', function () {
         if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
             const cardLinks = document.querySelectorAll('.card-group a, .sideboard-card-item');
